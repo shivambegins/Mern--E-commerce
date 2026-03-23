@@ -35,6 +35,10 @@ const orderSchema = new mongoose.Schema(
 			type: String,
 			unique: true,
 		},
+		shippingAddress: {
+			type: Object,
+			default: {},
+		},
 	},
 	{ timestamps: true }
 );

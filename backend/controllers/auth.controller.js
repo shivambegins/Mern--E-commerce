@@ -1,6 +1,7 @@
 import { redis } from "../lib/redis.js";
 import User from "../models/user.model.js";
 import jwt from "jsonwebtoken";
+import { sendOTP } from "../lib/nodemailer.js";
 
 const generateTokens = (userId) => {
 	const accessToken = jwt.sign({ userId }, process.env.ACCESS_TOKEN_SECRET, {
@@ -41,13 +42,44 @@ export const signup = async (req, res) => {
 		if (userExists) {
 			return res.status(400).json({ message: "User already exists" });
 		}
-		const user = await User.create({ name, email, password });
+		
+		const otp = Math.floor(100000 + Math.random() * 900000).toString();
+		await redis.set(`signup_otp:${email}`, JSON.stringify({ name, email, password, otp }), "EX", 15 * 60);
+
+		await sendOTP(email, otp);
+
+		res.status(200).json({ message: "OTP sent successfully to email" });
+	} catch (error) {
+		console.log("Error in signup controller", error.message);
+		res.status(500).json({ message: "Failed to send OTP", error: error.message });
+	}
+};
+
+export const verifyOTP = async (req, res) => {
+	const { email, otp } = req.body;
+	try {
+		const signupDataStr = await redis.get(`signup_otp:${email}`);
+		if (!signupDataStr) {
+			return res.status(400).json({ message: "OTP expired or invalid session" });
+		}
+
+		const signupData = JSON.parse(signupDataStr);
+		if (signupData.otp !== otp) {
+			return res.status(400).json({ message: "Invalid OTP" });
+		}
+
+		const user = await User.create({
+			name: signupData.name,
+			email: signupData.email,
+			password: signupData.password,
+		});
 
 		// authenticate
 		const { accessToken, refreshToken } = generateTokens(user._id);
 		await storeRefreshToken(user._id, refreshToken);
 
 		setCookies(res, accessToken, refreshToken);
+		await redis.del(`signup_otp:${email}`);
 
 		res.status(201).json({
 			_id: user._id,
@@ -56,7 +88,7 @@ export const signup = async (req, res) => {
 			role: user.role,
 		});
 	} catch (error) {
-		console.log("Error in signup controller", error.message);
+		console.log("Error in verifyOTP controller", error.message);
 		res.status(500).json({ message: error.message });
 	}
 };

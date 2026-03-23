@@ -17,10 +17,26 @@ export const useUserStore = create((set, get) => ({
 
 		try {
 			const res = await axios.post("/auth/signup", { name, email, password });
-			set({ user: res.data, loading: false });
+			set({ loading: false });
+			toast.success(res.data.message || "OTP sent to email");
+			return true;
 		} catch (error) {
 			set({ loading: false });
-			toast.error(error.response.data.message || "An error occurred");
+			toast.error(error.response?.data?.message || "An error occurred");
+			return false;
+		}
+	},
+	verifySignupOTP: async (email, otp) => {
+		set({ loading: true });
+		try {
+			const res = await axios.post("/auth/verify-otp", { email, otp });
+			set({ user: res.data, loading: false });
+			toast.success("Account created successfully!");
+			return true;
+		} catch (error) {
+			set({ loading: false });
+			toast.error(error.response?.data?.message || "Invalid OTP");
+			return false;
 		}
 	},
 	login: async (email, password) => {

@@ -11,12 +11,22 @@ const SignUpPage = () => {
 		password: "",
 		confirmPassword: "",
 	});
+	const [step, setStep] = useState(1);
+	const [otp, setOtp] = useState("");
 
-	const { signup, loading } = useUserStore();
+	const { signup, verifySignupOTP, loading } = useUserStore();
 
-	const handleSubmit = (e) => {
+	const handleSignupSubmit = async (e) => {
 		e.preventDefault();
-		signup(formData);
+		const success = await signup(formData);
+		if (success) {
+			setStep(2);
+		}
+	};
+
+	const handleVerifySubmit = async (e) => {
+		e.preventDefault();
+		await verifySignupOTP(formData.email, otp);
 	};
 
 	return (
@@ -37,7 +47,8 @@ const SignUpPage = () => {
 				transition={{ duration: 0.8, delay: 0.2 }}
 			>
 				<div className='bg-gray-800 py-8 px-4 shadow sm:rounded-lg sm:px-10'>
-					<form onSubmit={handleSubmit} className='space-y-6'>
+					{step === 1 ? (
+						<form onSubmit={handleSignupSubmit} className='space-y-6'>
 						<div>
 							<label htmlFor='name' className='block text-sm font-medium text-gray-300'>
 								Full name
@@ -145,6 +156,54 @@ const SignUpPage = () => {
 							)}
 						</button>
 					</form>
+					) : (
+						<form onSubmit={handleVerifySubmit} className='space-y-6'>
+							<div>
+								<label htmlFor='otp' className='block text-sm font-medium text-gray-300'>
+									Verification Code
+								</label>
+								<div className='mt-1 relative rounded-md shadow-sm'>
+									<div className='absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none'>
+										<Lock className='h-5 w-5 text-gray-400' aria-hidden='true' />
+									</div>
+									<input
+										id='otp'
+										type='text'
+										required
+										value={otp}
+										onChange={(e) => setOtp(e.target.value)}
+										className='block w-full px-3 py-2 pl-10 bg-gray-700 border border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm'
+										placeholder='Enter 6-digit code'
+										maxLength={6}
+									/>
+								</div>
+								<p className='mt-2 text-sm text-gray-400 text-center'>
+									Code sent to <span className='font-medium text-gray-300'>{formData.email}</span>
+								</p>
+							</div>
+
+							<button
+								type='submit'
+								className='w-full flex justify-center py-2 px-4 border border-transparent 
+								rounded-md shadow-sm text-sm font-medium text-white bg-emerald-600
+								hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2
+								focus:ring-emerald-500 transition duration-150 ease-in-out disabled:opacity-50'
+								disabled={loading || otp.length < 6}
+							>
+								{loading ? (
+									<>
+										<Loader className='mr-2 h-5 w-5 animate-spin' aria-hidden='true' />
+										Verifying...
+									</>
+								) : (
+									<>
+										<UserPlus className='mr-2 h-5 w-5' aria-hidden='true' />
+										Verify & Create Account
+									</>
+								)}
+							</button>
+						</form>
+					)}
 
 					<p className='mt-8 text-center text-sm text-gray-400'>
 						Already have an account?{" "}

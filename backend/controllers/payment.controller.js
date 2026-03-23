@@ -18,7 +18,7 @@ export const createCheckoutSession = async (req, res) => {
 
 			return {
 				price_data: {
-					currency: "usd",
+					currency: "inr",
 					product_data: {
 						name: product.name,
 						images: [product.image],
@@ -41,6 +41,9 @@ export const createCheckoutSession = async (req, res) => {
 			payment_method_types: ["card"],
 			line_items: lineItems,
 			mode: "payment",
+			shipping_address_collection: {
+				allowed_countries: ["US", "CA", "GB", "IN", "AU"],
+			},
 			success_url: `${process.env.CLIENT_URL}/purchase-success?session_id={CHECKOUT_SESSION_ID}`,
 			cancel_url: `${process.env.CLIENT_URL}/purchase-cancel`,
 			discounts: coupon
@@ -102,6 +105,7 @@ export const checkoutSuccess = async (req, res) => {
 				})),
 				totalAmount: session.amount_total / 100, // convert from cents to dollars,
 				stripeSessionId: sessionId,
+				shippingAddress: session.shipping_details?.address || {},
 			});
 
 			await newOrder.save();
